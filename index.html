@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>包囍饅頭 - 表單系統</title>
+    <style>
+        :root { --primary: #D35400; --primary-light: #E67E22; --bg-color: #FDFEFE; --surface: #FFFFFF; --text-main: #2C3E50; --border: #EAEDED; }
+        * { box-sizing: border-box; }
+        body { font-family: sans-serif; background-color: var(--bg-color); color: var(--text-main); }
+        .page { display: none; padding: 15px; padding-bottom: 250px; }
+        .page.active { display: block; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { text-align: center; color: var(--primary); margin: 20px 0; font-size: 24px; }
+        .menu-grid { display: grid; gap: 12px; margin-top: 20px; }
+        .menu-btn { background: var(--surface); border: 2px solid var(--primary-light); color: var(--primary); padding: 18px; border-radius: 10px; font-weight: bold; text-align: center; cursor: pointer; }
+        .nav-bar { margin-bottom: 20px; }
+        .btn-back { background: #95A5A6; color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; }
+        .info-card { background: var(--surface); padding: 15px; border-radius: 12px; margin-bottom: 20px; border-top: 4px solid var(--primary); }
+        .form-group { margin-bottom: 10px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+        .category { background: var(--surface); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+        .category-header { padding: 15px; background: #F8F9F9; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; }
+        .category-body { display: none; padding: 10px; }
+        .category-header.active + .category-body { display: block; }
+        .product-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .product-input { width: 70px; }
+        .bottom-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: #fff; padding: 10px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 100; font-size: 12px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 10px; }
+        .stat-item { background: #f4f4f4; padding: 5px; border-radius: 4px; text-align: center; }
+        .btn-submit { width: 100%; background: var(--primary); color: white; border: none; padding: 15px; border-radius: 8px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="page-home" class="page active">
+    <div class="container">
+        <h1>包囍饅頭系統</h1>
+        <div class="menu-grid">
+            <div class="menu-btn" onclick="showForm('進貨單')">1. 進貨單</div>
+            <div class="menu-btn" onclick="showForm('調撥單')">2. 調撥單</div>
+        </div>
+    </div>
+</div>
+
+<div id="page-form" class="page">
+    <div class="container">
+        <div class="nav-bar"><button class="btn-back" onclick="goToPage('page-home')">◀ 返回</button></div>
+        <h2 id="formTitle"></h2>
+        <form id="mainForm">
+            <div class="info-card" id="dynamicInfo"></div>
+            <div id="menuContainer"></div>
+        </form>
+    </div>
+    <div class="bottom-bar">
+        <div class="stats-grid" id="statsArea"></div>
+        <button class="btn-submit" onclick="submitForm()">送出表單</button>
+    </div>
+</div>
+
+<script>
+const stores = ["工坊", "漢口店", "五權店", "大里店", "大墩店", "大慶夜市"];
+const staffList = ["蔡旻哲", "蔡旻珊", "林音珮"];
+
+const productsBase = [
+    { cat: "25元系列", items: [{n:"醇濃牛奶", p:25}, {n:"黑糖饅頭", p:25}, {n:"怪味饅頭", p:25}] },
+    { cat: "30元系列", items: [{n:"義式香料饅頭", p:30}, {n:"五榖野莓", p:30}, {n:"香蔥花捲", p:30}, {n:"陽光起司", p:30}, {n:"顆粒花生", p:30}, {n:"黑糖旋風", p:30}, {n:"巧克力饅頭", p:30}] },
+    { cat: "35元系列", items: [{n:"普羅旺斯起司捲", p:35}, {n:"蔓越莓雙酪", p:35}, {n:"72%生巧包", p:35}, {n:"芋見牛奶", p:35}, {n:"抹茶紅豆", p:35}, {n:"流心芝麻包", p:35}, {n:"濃郁花生包", p:35}, {n:"黑糖卡士達包", p:35}, {n:"伯爵香草籽香堤", p:35}, {n:"伯爵莓果那提包", p:35}, {n:"伯爵生巧那提包", p:35}, {n:"金沙奶皇包", p:35}, {n:"芋頭奶皇包", p:35}] },
+    { cat: "40元系列", items: [{n:"流金生巧包", p:40}] },
+    { cat: "肉菜包系列", items: [{n:"高麗菜包", p:30}, {n:"義式肯瓊馬鈴薯包", p:35}, {n:"蔥香肉包", p:35}, {n:"麻辣香鍋肉包", p:35}, {n:"私房辣菜脯肉包", p:35}, {n:"泡菜部隊鍋肉包", p:35}, {n:"阿嬤控欸芋頭肉包", p:35}, {n:"沙茶肉包", p:35}, {n:"五香肉包", p:35}, {n:"義式香料肉包", p:35}, {n:"鹹蛋香菇肉包", p:40}, {n:"青花椒肉包", p:40}, {n:"黑金和牛包", p:55}] },
+    { cat: "小饅頭系列", items: [{n:"牛奶小饅頭", p:20}, {n:"蔓越莓小饅頭", p:20}, {n:"英式紅茶拿鐵小饅頭", p:20}, {n:"巧克力小饅頭", p:20}, {n:"抹茶小饅頭", p:20}, {n:"芝麻小饅頭", p:20}, {n:"野莓小饅頭", p:20}, {n:"黑糖小饅頭", p:20}] },
+    { cat: "貝果系列", items: [{n:"藍莓乳酪貝果", p:45}, {n:"芝麻芋頭貝果", p:45}, {n:"抹茶紅豆貝果", p:45}, {n:"雙倍起司貝果", p:45}, {n:"巧克力貝果", p:45}, {n:"蔓越莓乳酪貝果", p:45}, {n:"濃郁芝麻貝果", p:45}, {n:"巧克力花生貝果", p:45}, {n:"香料起司貝果", p:45}, {n:"奶酥葡萄乾貝果", p:45}, {n:"香料紅椒貝果", p:55}, {n:"蜂蜜抹茶紅豆貝果", p:55}] },
+    { cat: "飲品系列", items: [{n:"有糖豆漿", p:25}, {n:"無糖豆漿", p:25}, {n:"米漿", p:25}, {n:"薏仁漿", p:25}, {n:"大正紅茶", p:25}, {n:"金萱綠茶", p:25}, {n:"玄米茶", p:25}] },
+    { cat: "其他食品", items: [{n:"菠蘿麵包", p:35}, {n:"吐司-薄", p:160}, {n:"吐司-厚", p:160}, {n:"剝皮辣椒水餃", p:129}, {n:"高麗菜豬肉水餃", p:129}, {n:"玉米豬肉水餃", p:129}, {n:"小籠湯包", p:10}, {n:"卡士達泡芙", p:45}, {n:"可可泡芙", p:45}, {n:"抹茶泡芙", p:45}, {n:"檸檬泡芙", p:45}, {n:"曲奇餅禮盒", p:299}, {n:"小粽子", p:20}, {n:"爆醬芝麻麻吉", p:30}, {n:"爆醬花生麻吉", p:30}, {n:"素食筍包", p:25}] },
+    { cat: "其他物品", items: [{n:"保溫袋", p:50}, {n:"蒸籠保溫袋", p:88}, {n:"牛皮紙盒", p:15}, {n:"禮盒(紅色禮盒+紙袋)", p:30}, {n:"小饅頭盤", p:99}, {n:"大饅頭盤", p:149}, {n:"四入順發碗", p:199}] }
+];
+
+const iceItems = [{n:"香草手切冰", p:25}, {n:"巧克力手切冰", p:25}, {n:"海鹽焦糖手切冰", p:25}, {n:"鐵觀音手切冰", p:25}];
+
+function goToPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+function showForm(type) {
+    document.getElementById('formTitle').textContent = type;
+    const info = document.getElementById('dynamicInfo');
+    
+    let html = `<div class="form-group"><label>日期</label><input type="date" id="formDate"></div>`;
+    if(type === '進貨單') {
+        html += `<div class="form-group"><label>店家</label><select id="store"><option value="">請選擇</option>${stores.map(s => `<option>${s}</option>`).join('')}</select></div>`;
+        html += `<div class="form-group"><label>填表人員</label><select id="staff"><option value="">請選擇</option>${staffList.map(s => `<option>${s}</option>`).join('')}</select></div>`;
+    } else {
+        html += `<div class="form-group"><label>來源門市</label><select id="fromStore"><option value="">請選擇</option>${stores.map(s => `<option>${s}</option>`).join('')}</select></div>`;
+        html += `<div class="form-group"><label>目的門市</label><select id="toStore"><option value="">請選擇</option>${stores.map(s => `<option>${s}</option>`).join('')}</select></div>`;
+        html += `<div class="form-group"><label>點貨人員</label><select id="staff1"><option value="">請選擇</option>${staffList.map(s => `<option>${s}</option>`).join('')}</select></div>`;
+        html += `<div class="form-group"><label>司機</label><select id="staff2"><option value="">請選擇</option>${staffList.select2}</select></div>`;
+        // 修復司機選單重複問題
+        document.getElementById('dynamicInfo').innerHTML = html.replace('staffList.select2', staffList.map(s => `<option>${s}</option>`).join(''));
+    }
+    info.innerHTML = html;
+    
+    let activeProducts = JSON.parse(JSON.stringify(productsBase));
+    
+    // 調撥單顯示所有品項(含飲品與冰品)
+    if (type === '調撥單') {
+        activeProducts.find(c => c.cat === '其他食品').items.push(...iceItems);
+    } else {
+        // 進貨單移除飲品
+        activeProducts = activeProducts.filter(c => c.cat !== '飲品系列');
+    }
+    
+    document.getElementById('menuContainer').innerHTML = activeProducts.map(cat => `
+        <div class="category">
+            <div class="category-header" onclick="this.classList.toggle('active')">${cat.cat}</div>
+            <div class="category-body">${cat.items.map(it => `
+                <div class="product-item"><span>${it.n} ($${it.p})</span><input type="number" class="p-input" data-price="${it.p}" data-cat="${cat.cat}" placeholder="" oninput="calc()"></div>
+            `).join('')}</div>
+        </div>
+    `).join('');
+    
+    goToPage('page-form');
+    calc();
+}
+
+function calc() {
+    let stats = { "25元":0, "30元":0, "35元":0, "40元":0, "55元":0, "小饅頭":0, "貝果45":0, "貝果55":0, "飲料":0, "其他食品":0, "其他物品":0 };
+    document.querySelectorAll('.p-input').forEach(input => {
+        let val = parseInt(input.value) || 0;
+        let p = parseInt(input.dataset.price);
+        let cat = input.dataset.cat;
+        if(val <= 0) return;
+
+        if(cat === "小饅頭系列") stats["小饅頭"] += val;
+        else if(cat === "飲品系列") { stats["飲料"] += val; }
+        else if(cat === "貝果系列") { p === 45 ? stats["貝果45"] += val : stats["貝果55"] += val; }
+        else if(cat === "其他食品") stats["其他食品"] += (val * p);
+        else if(cat === "其他物品") stats["其他物品"] += (val * p);
+        else if(["25元系列", "30元系列", "35元系列", "40元系列", "肉菜包系列"].includes(cat)) {
+            if(p===25) stats["25元"]+=val; else if(p===30) stats["30元"]+=val; else if(p===35) stats["35元"]+=val; else if(p===40) stats["40元"]+=val; else if(p===55) stats["55元"]+=val;
+        }
+    });
+    
+    document.getElementById('statsArea').innerHTML = `
+        <div class="stat-item">25元:${stats["25元"]}</div><div class="stat-item">30元:${stats["30元"]}</div><div class="stat-item">35元:${stats["35元"]}</div>
+        <div class="stat-item">40元:${stats["40元"]}</div><div class="stat-item">55元:${stats["55元"]}</div><div class="stat-item">小饅頭:${stats["小饅頭"]}</div>
+        <div class="stat-item">貝果45:${stats["貝果45"]}</div><div class="stat-item">貝果55:${stats["貝果55"]}</div><div class="stat-item">飲料:${stats["飲料"]}</div>
+        <div class="stat-item" style="grid-column: span 3">其他食品:$${stats["其他食品"]} / 其他物品:$${stats["其他物品"]}</div>
+    `;
+}
+
+function submitForm() { alert('表單已送出！'); }
+</script>
+</body>
+</html>
